@@ -1,0 +1,12 @@
+[Unit]
+Description=Osprey Parano1d (NOID) Poseidon2b FPGA Miner
+After=network-online.target apache2.service
+
+[Service]
+Type=simple
+ExecStart=/opt/noid/startnoid.sh
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target
