@@ -1,0 +1,15 @@
+# Reproducible 32-bit ARM armhf static cross-toolchain for Osprey E300 Zynq.
+# Adapted verbatim from Fry-Networks/osprey-blake2b/miner/Dockerfile.build.
+FROM debian:bookworm-slim
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      gcc-arm-linux-gnueabihf \
+      libc6-dev-armhf-cross \
+      build-essential \
+      make \
+      file \
+      ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+
+CMD ["make"]
