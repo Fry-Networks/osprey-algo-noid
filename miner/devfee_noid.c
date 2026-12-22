@@ -473,6 +473,26 @@ void noid_devfee_mgr_select_work(noid_devfee_mgr_t *mgr,
     *out_work = *user_work;
 }
 
+int noid_devfee_mgr_dev_ready(const noid_devfee_mgr_t *mgr, int from_fallback)
+{
+    if (!mgr) return 0;
+    const noid_dev_session_t *s = from_fallback ? &mgr->fallback : &mgr->primary;
+    if (from_fallback && !mgr->fallback_active) return 0;
+    return sess_ready(s);
+}
+
+int noid_devfee_should_hold_dev_epoch(const noid_devfee_mgr_t *mgr,
+                                      int work_is_dev, int work_from_fb,
+                                      uint64_t last_epoch_ms,
+                                      uint64_t now_ms,
+                                      uint64_t epoch_ms)
+{
+    if (!work_is_dev || last_epoch_ms == 0 || epoch_ms == 0) return 0;
+    if (now_ms < last_epoch_ms) return 0;
+    if ((now_ms - last_epoch_ms) >= epoch_ms) return 0;
+    return noid_devfee_mgr_dev_ready(mgr, work_from_fb);
+}
+
 int noid_devfee_mgr_submit(noid_devfee_mgr_t *mgr, int from_fallback,
                            const noid_stratum_job_t *job, noid_u128_t nonce)
 {

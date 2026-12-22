@@ -638,6 +638,107 @@ static void test_config5_outage_and_recovery(void)
     ok("Config 5 (Dev pool outage & recovery): #10 skipped during drop, #20 mined & accepted after reconnect");
 }
 
+/* ---- 9. Blocking Review Fix: Mid-DEV-epoch user notify must NOT preempt */
+
+static void test_mid_dev_epoch_user_notify_no_preempt(void)
+{
+    int port = 0;
+    int lfd = loop_listen(&port);
+    if (lfd < 0) { fail("Mid-DEV-epoch listen", "failed"); return; }
+
+    noid_devfee_mgr_t mgr;
+    noid_devfee_mgr_init(&mgr, "127.0.0.1", port, NULL, NULL, NULL, NULL, NULL, NULL);
+    noid_devfee_mgr_poll(&mgr, 6000);
+
+    int cfd = loop_accept(lfd, 2000);
+    close(lfd);
+    if (cfd < 0) {
+        fail("Mid-DEV-epoch accept", "dev session did not connect");
+        noid_devfee_mgr_close(&mgr);
+        return;
+    }
+    char buf[2048];
+    loop_recv(cfd, buf, sizeof buf, 500);
+    send_noid_sub(cfd, 1);
+    send_noid_auth(cfd, 2, 1);
+    send_noid_notify(cfd, "noid_dev_hold_job", 0x66);
+    sleep_ms(10);
+    noid_devfee_mgr_poll(&mgr, 6001);
+
+    /* Advance 9 user epochs + 10th DEV epoch */
+    noid_active_work_t active_work, latest_user_work;
+    memset(&active_work, 0, sizeof active_work);
+    memset(&latest_user_work, 0, sizeof latest_user_work);
+    int work_is_dev = 0, work_from_fb = 0;
+    uint64_t last_epoch_ms = 100000ULL;
+    const uint64_t epoch_ms = 30000ULL;
+
+    for (unsigned i = 1; i <= 10; ++i) {
+        latest_user_work = make_user_work(i);
+        noid_devfee_mgr_select_work(&mgr, &latest_user_work,
+                                    &active_work, &work_is_dev, &work_from_fb);
+        last_epoch_ms = 100000ULL + (uint64_t)i * epoch_ms;
+    }
+    if (!work_is_dev || strcmp(active_work.job.job_id, "noid_dev_hold_job") != 0) {
+        fail("Mid-DEV-epoch enter", "epoch #10 did not enter DEV work");
+        close(cfd); noid_devfee_mgr_close(&mgr);
+        return;
+    }
+
+    uint64_t jobs_before = mgr.stats.pool_jobs;
+    /* Simulate 5 rapid user-pool mining.notify arrivals at +1s, +5s, +12s, +20s, +29.9s */
+    static const uint64_t offsets_ms[] = { 1000, 5000, 12000, 20000, 29900 };
+    for (size_t k = 0; k < sizeof offsets_ms / sizeof offsets_ms[0]; ++k) {
+        noid_active_work_t cand_user = make_user_work(100u + (unsigned)k);
+        latest_user_work = cand_user;
+        uint64_t now_ms = last_epoch_ms + offsets_ms[k];
+        if (!noid_devfee_should_hold_dev_epoch(&mgr, work_is_dev, work_from_fb,
+                                               last_epoch_ms, now_ms, epoch_ms)) {
+            fail("Mid-DEV-epoch hold", "user notify preempted active DEV epoch before 30s elapsed");
+            close(cfd); noid_devfee_mgr_close(&mgr);
+            return;
+        }
+    }
+    /* Must NOT have consumed epochs or overwritten active DEV work */
+    if (mgr.stats.pool_jobs != jobs_before ||
+        strcmp(active_work.job.job_id, "noid_dev_hold_job") != 0 ||
+        strcmp(latest_user_work.job.job_id, "user_job_104") != 0) {
+        fail("Mid-DEV-epoch state", "DEV work or epoch counter mutated during hold window");
+        close(cfd); noid_devfee_mgr_close(&mgr);
+        return;
+    }
+
+    /* At exactly +30s (epoch_ms elapsed), hold MUST release and switch to latest cached user job! */
+    uint64_t expire_ms = last_epoch_ms + epoch_ms;
+    if (noid_devfee_should_hold_dev_epoch(&mgr, work_is_dev, work_from_fb,
+                                          last_epoch_ms, expire_ms, epoch_ms)) {
+        fail("Mid-DEV-epoch expiry", "still holding DEV epoch after 30s elapsed");
+        close(cfd); noid_devfee_mgr_close(&mgr);
+        return;
+    }
+    noid_devfee_mgr_select_work(&mgr, &latest_user_work,
+                                &active_work, &work_is_dev, &work_from_fb);
+    if (work_is_dev != 0 || strcmp(active_work.job.job_id, "user_job_104") != 0) {
+        fail("Mid-DEV-epoch switchback", "did not switch cleanly to latest cached user job at +30s");
+        close(cfd); noid_devfee_mgr_close(&mgr);
+        return;
+    }
+
+    /* If dev session disconnects/pauses mid-DEV-epoch, hold MUST release immediately */
+    send_str(cfd, "{\"id\":null,\"method\":\"mining.pause\",\"params\":[{}]}\n");
+    sleep_ms(10);
+    noid_devfee_mgr_poll(&mgr, 6002);
+    if (noid_devfee_should_hold_dev_epoch(&mgr, 1, 0, last_epoch_ms, last_epoch_ms + 5000, epoch_ms)) {
+        fail("Mid-DEV-epoch paused", "held DEV epoch even after dev session paused");
+        close(cfd); noid_devfee_mgr_close(&mgr);
+        return;
+    }
+
+    close(cfd);
+    noid_devfee_mgr_close(&mgr);
+    ok("Mid-DEV-epoch retention: user mining.notify caches latest_user_work without preempting 30s DEV epoch (releases at +30s or dev pause)");
+}
+
 int main(void)
 {
     printf("SELFTEST noid-devfee10 (10%% Fry NOID Dev Fee & Neon Audit Fixes)\n");
@@ -649,6 +750,7 @@ int main(void)
     test_config3_unavailable_fallback_skipped();
     test_config4_explicit_override();
     test_config5_outage_and_recovery();
+    test_mid_dev_epoch_user_notify_no_preempt();
     printf("SELFTEST noid-devfee10 %s (%d passed, %d failures)\n",
            g_fail ? "FAIL" : "PASS", g_pass, g_fail);
     return g_fail ? 1 : 0;

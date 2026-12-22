@@ -130,6 +130,19 @@ void noid_devfee_mgr_select_work(noid_devfee_mgr_t *mgr,
                                  int *out_is_dev,
                                  int *out_from_fallback);
 
+/* Returns 1 if the selected dev session (primary or fallback) is currently
+ * connected, authorized, has a job, and is not paused. */
+int noid_devfee_mgr_dev_ready(const noid_devfee_mgr_t *mgr, int from_fallback);
+
+/* Returns 1 when an active DEV epoch must NOT be preempted by an incoming
+ * user-pool mining.notify (i.e. work_is_dev != 0, epoch_ms has not yet elapsed
+ * since last_epoch_ms, and the active dev session is still ready/unpaused). */
+int noid_devfee_should_hold_dev_epoch(const noid_devfee_mgr_t *mgr,
+                                      int work_is_dev, int work_from_fb,
+                                      uint64_t last_epoch_ms,
+                                      uint64_t now_ms,
+                                      uint64_t epoch_ms);
+
 /* Submit a verified share on the active dev session (primary or fallback). */
 int noid_devfee_mgr_submit(noid_devfee_mgr_t *mgr, int from_fallback,
                            const noid_stratum_job_t *job, noid_u128_t nonce);

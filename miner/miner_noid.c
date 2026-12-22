@@ -706,7 +706,16 @@ static int run_stratum_loop(const char *stratum_spec, const char *worker,
                             int epoch_due = (last_epoch_ms == 0) ||
                                             ((now_ep - last_epoch_ms) >= NOID_DEVFEE_EPOCH_MS);
 
-                            if (!work_is_dev && !epoch_due &&
+                            if (noid_devfee_should_hold_dev_epoch(&devfee_mgr, work_is_dev,
+                                                                  work_from_fb, last_epoch_ms,
+                                                                  now_ep, NOID_DEVFEE_EPOCH_MS)) {
+                                /* Keep active DEV epoch running for the full 30s window;
+                                 * latest_user_work is already cached above for switchback! */
+                                mlog("dev epoch active (%llums/%llums); cached user job=%s without preempting FPGA",
+                                     (unsigned long long)(now_ep - last_epoch_ms),
+                                     (unsigned long long)NOID_DEVFEE_EPOCH_MS,
+                                     latest_user_work.job.job_id);
+                            } else if (!work_is_dev && !epoch_due &&
                                 noid_should_skip_uart_reset(&work, &cand_w)) {
                                 char prev_id[sizeof work.job.job_id];
                                 snprintf(prev_id, sizeof prev_id, "%s", work.job.job_id);
@@ -716,6 +725,7 @@ static int run_stratum_loop(const char *stratum_spec, const char *worker,
                             } else {
                                 active_work_t chosen;
                                 int next_is_dev = 0, next_from_fb = 0;
+                                noid_devfee_stats_t saved_stats = devfee_mgr.stats;
                                 noid_devfee_mgr_select_work(&devfee_mgr, &cand_w,
                                                             &chosen, &next_is_dev, &next_from_fb);
                                 if (push_work_to_fpga(&uart, cpu_sim, &chosen, &stats) == 0) {
@@ -732,6 +742,7 @@ static int run_stratum_loop(const char *stratum_spec, const char *worker,
                                          work.job.clean_jobs,
                                          (unsigned long long)work.nonce_hi64);
                                 } else {
+                                    devfee_mgr.stats = saved_stats;
                                     mlog("warn: UART work push failed after retries; keeping prior job");
                                 }
                             }
@@ -795,6 +806,7 @@ static int run_stratum_loop(const char *stratum_spec, const char *worker,
                 last_epoch_ms > 0 && (now_tick - last_epoch_ms) >= NOID_DEVFEE_EPOCH_MS) {
                 active_work_t chosen;
                 int next_is_dev = 0, next_from_fb = 0;
+                noid_devfee_stats_t saved_stats = devfee_mgr.stats;
                 noid_devfee_mgr_select_work(&devfee_mgr, &latest_user_work,
                                             &chosen, &next_is_dev, &next_from_fb);
                 if (next_is_dev != work_is_dev || next_from_fb != work_from_fb) {
@@ -803,12 +815,18 @@ static int run_stratum_loop(const char *stratum_spec, const char *worker,
                         work_is_dev = next_is_dev;
                         work_from_fb = next_from_fb;
                         stats.devfee_active = work_is_dev;
+                        last_epoch_ms = now_tick;
                         mlog("epoch switch -> %s job=%s",
                              work_is_dev ? (work_from_fb ? "DEV-FB" : "DEV") : "USER",
                              work.job.job_id);
+                    } else {
+                        /* Restore stats and DO NOT advance last_epoch_ms so switch retries cleanly! */
+                        devfee_mgr.stats = saved_stats;
+                        mlog("warn: UART push failed on epoch switch; will retry");
                     }
+                } else {
+                    last_epoch_ms = now_tick;
                 }
-                last_epoch_ms = now_tick;
             }
 
             /* Process candidates from dedicated UART RX ring buffer (full burst drain!) or --cpu-sim */
