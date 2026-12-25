@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: MIT */
+/* SPDX-FileCopyrightText: 2026 Fry Networks */
 /* Transparent 10% (exact 1-in-10) time-based Fry Networks developer fee for
  * Osprey E300 Parano1d (NOID, Poseidon2b GF(2^128)).
  *

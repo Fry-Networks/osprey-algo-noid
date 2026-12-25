@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: MIT */
+/* SPDX-FileCopyrightText: 2026 Fry Networks */
 /* AXI UART Lite over UIO for Osprey E300 (Zynq PL /dev/uio8 @ 0x42c0_0000).
  * Adapted from Fry-Networks/osprey-blake2b/miner/uio_uart.h.
  */

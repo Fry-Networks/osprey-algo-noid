@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 Fry Networks
 # Fallback entrypoint for noid.service (overwritten by web UI START button).
 # NOTE: Do NOT run loadallnoid here — run.sh performs pre-flash thermal check,
 # VCCINT 850 mV restoration, and single JTAG flash cleanly before starting miner.

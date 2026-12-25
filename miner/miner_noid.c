@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: MIT */
+/* SPDX-FileCopyrightText: 2026 Fry Networks */
 /* Osprey E300 Zynq ARM Host Miner for Parano1d (NOID, Poseidon2b GF(2^128)).
  *
  * Hardened production features:
