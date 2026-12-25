@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: MIT */
+/* SPDX-FileCopyrightText: 2026 Fry Networks */
 #include "dns.h"
 
 #include <arpa/inet.h>

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 Fry Networks
 # Reproducible 32-bit ARM armhf static cross-toolchain for Osprey E300 Zynq.
 # Adapted verbatim from Fry-Networks/osprey-blake2b/miner/Dockerfile.build.
 FROM debian:bookworm-slim

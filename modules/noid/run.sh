@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 Fry Networks
 # Osprey E300 Parano1d (NOID) Poseidon2b miner entrypoint.
 #
 # SECURITY & THERMAL SAFETY INVARIANTS:

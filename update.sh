@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 Fry Networks
 # Osprey N2.0.30 deploy driver for the Parano1d (NOID) Poseidon2b algo module.
 # Hardened:
 #   - Backs up /var/www/html/libraries.json before overwriting

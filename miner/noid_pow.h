@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: MIT */
+/* SPDX-FileCopyrightText: 2026 Fry Networks */
 #ifndef OSPREY_NOID_POW_H
 #define OSPREY_NOID_POW_H
 

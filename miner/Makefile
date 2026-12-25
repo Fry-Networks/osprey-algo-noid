@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 Fry Networks
 # Osprey E300 Parano1d (NOID) Zynq ARM static C host miner.
 #
 #   make            -> noid       (32-bit ARM armhf, -static, for Osprey E300 Zynq)

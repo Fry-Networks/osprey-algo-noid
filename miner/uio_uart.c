@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: MIT */
+/* SPDX-FileCopyrightText: 2026 Fry Networks */
 #define _POSIX_C_SOURCE 200809L
 #include "uio_uart.h"
 

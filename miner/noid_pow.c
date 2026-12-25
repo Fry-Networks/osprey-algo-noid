@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: MIT */
+/* SPDX-FileCopyrightText: 2026 Fry Networks */
 /* Portable C11 Parano1d (NOID) Poseidon2b GF(2^128) PoW engine (no __uint128_t).
  * Generated constants match ignotusnemo/parano1d bit-for-bit.
  */

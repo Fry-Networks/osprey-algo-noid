@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: MIT */
+/* SPDX-FileCopyrightText: 2026 Fry Networks */
 #ifndef OSPREY_STRATUM_NOID_H
 #define OSPREY_STRATUM_NOID_H
 

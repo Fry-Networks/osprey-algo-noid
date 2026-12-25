@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: MIT */
+/* SPDX-FileCopyrightText: 2026 Fry Networks */
 /* Minimal DNS A-record resolver.
  *
  * Why this file exists at all: the miner links -static so it can run on the
