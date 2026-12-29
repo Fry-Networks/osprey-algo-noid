@@ -727,6 +727,7 @@ static int run_stratum_loop(const char *stratum_spec, const char *worker,
                             } else {
                                 active_work_t chosen;
                                 int next_is_dev = 0, next_from_fb = 0;
+                                noid_devfee_mgr_poll(&devfee_mgr, (uint64_t)time(NULL));
                                 noid_devfee_stats_t saved_stats = devfee_mgr.stats;
                                 noid_devfee_mgr_select_work(&devfee_mgr, &cand_w,
                                                             &chosen, &next_is_dev, &next_from_fb);

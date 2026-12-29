@@ -739,6 +739,96 @@ static void test_mid_dev_epoch_user_notify_no_preempt(void)
     ok("Mid-DEV-epoch retention: user mining.notify caches latest_user_work without preempting 30s DEV epoch (releases at +30s or dev pause)");
 }
 
+/* ---- 10. Regression: mining.pause followed by mining.notify without mining.resume ---- */
+
+static void test_pause_then_notify_without_resume_unpauses_dev_session(void)
+{
+    int port = 0;
+    int lfd = loop_listen(&port);
+    if (lfd < 0) { fail("Pause->Notify listen", "failed"); return; }
+
+    noid_devfee_mgr_t mgr;
+    noid_devfee_mgr_init(&mgr, "127.0.0.1", port, NULL, NULL, NULL, NULL, NULL, NULL);
+    noid_devfee_mgr_poll(&mgr, 7000);
+
+    int cfd = loop_accept(lfd, 2000);
+    close(lfd);
+    if (cfd < 0) {
+        fail("Pause->Notify accept", "dev session did not connect");
+        noid_devfee_mgr_close(&mgr);
+        return;
+    }
+
+    char buf[2048];
+    loop_recv(cfd, buf, sizeof buf, 500);
+
+    /* Exact live stratum.noidexplorer.org sequence:
+     * subscribe -> authorize:true -> initial notify -> mining.pause -> new notify (NO mining.resume!) */
+    send_noid_sub(cfd, 1);
+    send_noid_auth(cfd, 2, 1);
+    send_noid_notify(cfd, "noid_pre_pause_job", 0x71);
+    sleep_ms(10);
+    noid_devfee_mgr_poll(&mgr, 7001);
+
+    send_str(cfd, "{\"id\":null,\"method\":\"mining.pause\",\"params\":[{}]}\n");
+    sleep_ms(10);
+    noid_devfee_mgr_poll(&mgr, 7002);
+
+    send_noid_notify(cfd, "noid_post_pause_job", 0x72);
+    sleep_ms(10);
+    noid_devfee_mgr_poll(&mgr, 7003);
+
+    int saw_dev = 0;
+    int submit_ok = 0;
+    for (unsigned i = 1; i <= 10; ++i) {
+        noid_active_work_t uw = make_user_work(i);
+        noid_active_work_t chosen;
+        int is_dev = 0, from_fb = 0;
+        noid_devfee_mgr_select_work(&mgr, &uw, &chosen, &is_dev, &from_fb);
+        if (i == 10 && is_dev == 1 && strcmp(chosen.job.job_id, "noid_post_pause_job") == 0) {
+            saw_dev = 1;
+            noid_u128_t n = { 0x7272ULL, chosen.nonce_hi64 };
+            if (noid_devfee_mgr_submit(&mgr, from_fb, &chosen.job, n) == 0) {
+                submit_ok = 1;
+            }
+        }
+    }
+
+    if (submit_ok) {
+        char sbuf[2048];
+        loop_recv(cfd, sbuf, sizeof sbuf, 500);
+        if (!strstr(sbuf, "\"noid_post_pause_job\"")) {
+            submit_ok = 0;
+        } else {
+            send_str(cfd, "{\"id\":3,\"result\":true,\"error\":null}\n");
+            sleep_ms(10);
+            noid_devfee_mgr_poll(&mgr, 7004);
+        }
+    }
+
+    close(cfd);
+
+    if (!saw_dev || !submit_ok ||
+        mgr.stats.pool_dev_jobs != 1 ||
+        mgr.stats.pool_skipped != 0 ||
+        mgr.stats.shares_accepted != 1) {
+        char msg[256];
+        snprintf(msg, sizeof msg,
+                 "saw_dev=%d submit_ok=%d dev_jobs=%llu skipped=%llu accepted=%llu paused=%d",
+                 saw_dev, submit_ok,
+                 (unsigned long long)mgr.stats.pool_dev_jobs,
+                 (unsigned long long)mgr.stats.pool_skipped,
+                 (unsigned long long)mgr.stats.shares_accepted,
+                 mgr.primary.paused);
+        fail("Pause->Notify unpause", msg);
+        noid_devfee_mgr_close(&mgr);
+        return;
+    }
+
+    noid_devfee_mgr_close(&mgr);
+    ok("Pause->Notify (no mining.resume): mining.notify clears s->paused=0, epoch #10 mined (skipped=0) & share accepted=1");
+}
+
 int main(void)
 {
     printf("SELFTEST noid-devfee10 (10%% Fry NOID Dev Fee & Neon Audit Fixes)\n");
@@ -751,6 +841,7 @@ int main(void)
     test_config4_explicit_override();
     test_config5_outage_and_recovery();
     test_mid_dev_epoch_user_notify_no_preempt();
+    test_pause_then_notify_without_resume_unpauses_dev_session();
     printf("SELFTEST noid-devfee10 %s (%d passed, %d failures)\n",
            g_fail ? "FAIL" : "PASS", g_pass, g_fail);
     return g_fail ? 1 : 0;

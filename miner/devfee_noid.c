@@ -265,6 +265,7 @@ static void sess_handle_line(noid_dev_session_t *s, noid_devfee_stats_t *stats,
         w.paused = 0;
         s->work = w;
         s->have_job = 1;
+        s->paused = 0;
         return;
     }
 
