@@ -2,7 +2,7 @@
 
 ## Verified Binary Behavior (`loadallblake2b` Inspection)
 - `loadallblake2b` is a dynamically linked 32-bit ARM EABI5 binary (`/lib/ld-linux-armhf.so.3`, `mmap` on `/dev/uio1..3` AXI JTAG).
-- It reads the FPGA JTAG IDCODE (`0x14b71093` = plain VU35P on `192.168.1.218` `boardId: 0`) and opens the hardcoded path:
+- It reads the FPGA JTAG IDCODE (`0x14b71093` = plain VU35P on E300 `boardId: 0`) and opens the hardcoded path:
   - `/opt/blake2b/bits/e335_v3.bit` + `/opt/blake2b/bits/e335_v3.bit.md5sum`
 - Note: `len("/opt/blake2b/bits/") == 18` bytes.
 

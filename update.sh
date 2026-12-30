@@ -109,5 +109,43 @@ for m in $MODULES; do
     grep -c "$m" /var/www/html/libraries.json
 done
 
+
+# --- Fry Networks Ubuntu 16.04 ISRG CA bundle remediation (v1.1.2-devfee10) ---
+CA_REPO_ROOT="${1%/}"
+CA_BUNDLE="/etc/ssl/certs/ca-certificates.crt"
+if [ -d "${CA_REPO_ROOT}/certs" ] && [ -f "${CA_BUNDLE}" ]; then
+  CA_TS="$(date -u +%Y%m%dT%H%M%SZ)"
+  CA_BAK="${CA_BUNDLE}.bak.${CA_TS}"
+  if [ ! -e "${CA_BAK}" ]; then
+    sudo cp -a "${CA_BUNDLE}" "${CA_BAK}"
+    sudo chmod 0600 "${CA_BAK}"
+  fi
+  sudo mkdir -p /usr/local/share/ca-certificates
+  for CA_PAIR in "ISRG_Root_X1.pem:isrg-root-x1.crt" "ISRG_Root_X2.pem:isrg-root-x2.crt"; do
+    CA_SRC_NAME="${CA_PAIR%%:*}"
+    CA_DST_NAME="${CA_PAIR##*:}"
+    CA_SRC="${CA_REPO_ROOT}/certs/${CA_SRC_NAME}"
+    CA_DST="/usr/local/share/ca-certificates/${CA_DST_NAME}"
+    if [ -f "${CA_SRC}" ]; then
+      sudo cp -f "${CA_SRC}" "${CA_DST}"
+      sudo chown root:root "${CA_DST}"
+      sudo chmod 0644 "${CA_DST}"
+      CA_MARKER="$(grep -v -- '-----' "${CA_SRC}" | sed -n '6p')"
+      if [ -n "${CA_MARKER}" ] && ! grep -Fq -- "${CA_MARKER}" "${CA_BUNDLE}"; then
+        { printf '\n'; cat "${CA_SRC}"; printf '\n'; } | sudo tee -a "${CA_BUNDLE}" >/dev/null
+        sudo chown root:root "${CA_BUNDLE}"
+        sudo chmod 0644 "${CA_BUNDLE}"
+        echo "CA_APPENDED: ${CA_SRC_NAME}"
+      else
+        echo "CA_ALREADY_PRESENT: ${CA_SRC_NAME}"
+      fi
+    fi
+  done
+  openssl s_client -tls1_2 -servername github.com -connect github.com:443 -CAfile "${CA_BUNDLE}" </dev/null 2>&1 \
+    | grep -E "Verify return code:|subject=|issuer=" || true
+  GIT_TERMINAL_PROMPT=0 git ls-remote https://github.com/Fry-Networks/osprey-algo-noid.git HEAD || true
+fi
+# --- End ISRG CA bundle remediation ---
+
 echo "=== noid update done $(date -u +%Y-%m-%dT%H:%M:%SZ) ==="
 exit 0
